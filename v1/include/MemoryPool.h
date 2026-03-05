@@ -19,6 +19,7 @@ namespace Kama_memoryPool
 struct Slot 
 {
     std::atomic<Slot*> next; // 原子指针
+    //用于实现无锁链表，原子化的操作和CAS操作来保证线程安全
 };
 
 class MemoryPool
@@ -28,7 +29,6 @@ public:
     ~MemoryPool();
     
     void init(size_t);
-
     void* allocate();
     void deallocate(void*);
 private:
@@ -49,6 +49,7 @@ private:
     std::mutex          mutexForBlock_; // 保证多线程情况下避免不必要的重复开辟内存导致的浪费行为
 };
 
+
 class HashBucket
 {
 public:
@@ -61,8 +62,10 @@ public:
             return nullptr;
         if (size > MAX_SLOT_SIZE) // 大于512字节的内存，则使用new
             return operator new(size);
-
+            //只分配内存，不构造对象，构造对象由调用函数完成
         // 相当于size / 8 向上取整（因为分配内存只能大不能小
+        //在512字节内的内存分配，分为8、16、24...512字节的内存池，选择合适的内存池进行分配
+        //分配策略，调用函数，返回的是memoryPool数组中对应槽大小的内存池的allocate函数分配的内存地址
         return getMemoryPool(((size + 7) / SLOT_BASE_SIZE) - 1).allocate();
     }
 
@@ -71,11 +74,12 @@ public:
         if (!ptr)
             return;
         if (size > MAX_SLOT_SIZE)
-        {
+        {    
+            //和上面的operate new配套使用，直接调用operator delete释放内存
             operator delete(ptr);
             return;
         }
-
+        //结合函数，可以看到的deallocate不返回任何东西，或者为void
         getMemoryPool(((size + 7) / SLOT_BASE_SIZE) - 1).deallocate(ptr);
     }
 
@@ -86,6 +90,7 @@ public:
     friend void deleteElement(T* p);
 };
 
+
 template<typename T, typename... Args>
 T* newElement(Args&&... args)
 {
@@ -94,9 +99,12 @@ T* newElement(Args&&... args)
     if ((p = reinterpret_cast<T*>(HashBucket::useMemory(sizeof(T)))) != nullptr)
         // 在分配的内存上构造对象
         new(p) T(std::forward<Args>(args)...);
-
+//reinterpret_cast<T*>(...)：将内存池返回的 void* 类型的原始内存地址，
+// 重新解释为 T* 类型的指针 —— 因为 useMemory 只分配内存，不关心内存要存什么类型，所以需要用 reinterpret_cast 转换类型
     return p;
 }
+
+ 
 
 template<typename T>
 void deleteElement(T* p)

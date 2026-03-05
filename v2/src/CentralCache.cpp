@@ -34,6 +34,7 @@ CentralCache::CentralCache()
     spanCount_.store(0, std::memory_order_relaxed);
 }
 
+//fetchRange 批量获取内存块的函数
 void* CentralCache::fetchRange(size_t index)
 {
     // 索引检查，当索引大于等于FREE_LIST_SIZE时，说明申请内存过大应直接向系统申请

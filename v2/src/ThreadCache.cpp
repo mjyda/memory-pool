@@ -46,6 +46,7 @@ void ThreadCache::deallocate(void* ptr, size_t size)
     size_t index = SizeClass::getIndex(size);
 
     // 插入到线程本地自由链表
+    //采取头插法
     *reinterpret_cast<void**>(ptr) = freeList_[index];
     freeList_[index] = ptr;
 
@@ -66,6 +67,7 @@ bool ThreadCache::shouldReturnToCentralCache(size_t index)
     size_t threshold = 256; 
     return (freeListSize_[index] > threshold);
 }
+
 
 void* ThreadCache::fetchFromCentralCache(size_t index)
 {
@@ -93,6 +95,7 @@ void* ThreadCache::fetchFromCentralCache(size_t index)
     
     return result;
 }
+
 
 void ThreadCache::returnToCentralCache(void* start, size_t size)
 {

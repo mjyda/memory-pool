@@ -2,6 +2,7 @@
 
 namespace Kama_memoryPool 
 {
+    //构造函数
 MemoryPool::MemoryPool(size_t BlockSize)
     : BlockSize_ (BlockSize)
     , SlotSize_ (0)
@@ -11,15 +12,18 @@ MemoryPool::MemoryPool(size_t BlockSize)
     , lastSlot_ (nullptr)
 {}
 
+//析构函数
 MemoryPool::~MemoryPool()
 {
     // 把连续的block删除
     Slot* cur = firstBlock_;
     while (cur)
-    {
+    {    //一个循环进行一次内存块的释放，直到所有内存块都被释放完毕
         Slot* next = cur->next;
         // 等同于 free(reinterpret_cast<void*>(firstBlock_));
         // 转化为 void 指针，因为 void 类型不需要调用析构函数，只释放空间
+        //四大强制转换之一
+        //单向转换到void *是合法的，反过来则不合法，具体可以在notion上参考笔记
         operator delete(reinterpret_cast<void*>(cur));
         cur = next;
     }
@@ -44,6 +48,7 @@ void* MemoryPool::allocate()
 
     Slot* temp;
     {   
+        //在原本的类上有定义curslot 指向当前未被使用过的槽
         std::lock_guard<std::mutex> lock(mutexForBlock_);
         if (curSlot_ >= lastSlot_)
         {
@@ -53,6 +58,7 @@ void* MemoryPool::allocate()
     
         temp = curSlot_;
         // 这里不能直接 curSlot_ += SlotSize_ 因为curSlot_是Slot*类型，所以需要除以SlotSize_再加1
+        //移动n个元素而不是n个字节（指针的p+=n）
         curSlot_ += SlotSize_ / sizeof(Slot);
     }
     
@@ -64,6 +70,7 @@ void MemoryPool::deallocate(void* ptr)
     if (!ptr) return;
 
     Slot* slot = reinterpret_cast<Slot*>(ptr);
+    //将slot放回空闲链表，因为在上一步已经被释放了
     pushFreeList(slot);
 }
 
@@ -82,7 +89,7 @@ void MemoryPool::allocateNewBlock()
     // 超过该标记位置，则说明该内存块已无内存槽可用，需向系统申请新的内存块
     lastSlot_ = reinterpret_cast<Slot*>(reinterpret_cast<size_t>(newBlock) + BlockSize_ - SlotSize_ + 1);
 }
-
+   
 // 让指针对齐到槽大小的倍数位置
 size_t MemoryPool::padPointer(char* p, size_t align)
 {
@@ -92,7 +99,7 @@ size_t MemoryPool::padPointer(char* p, size_t align)
 }
 
 // 实现无锁入队操作
-bool MemoryPool::pushFreeList(Slot* slot)
+bool MemoryPool::pushFreeList(Slot* slot) 
 {
     while (true)
     {
@@ -101,7 +108,7 @@ bool MemoryPool::pushFreeList(Slot* slot)
         // 将新节点的 next 指向当前头节点
         slot->next.store(oldHead, std::memory_order_relaxed);
 
-        // 尝试将新节点设置为头节点
+        // 尝试将新节点设置为头节点，期望值和目标值
         if (freeList_.compare_exchange_weak(oldHead, slot,
          std::memory_order_release, std::memory_order_relaxed))
         {
@@ -153,6 +160,8 @@ void HashBucket::initMemoryPool()
         getMemoryPool(i).init((i + 1) * SLOT_BASE_SIZE);
     }
 }   
+
+ 
 
 // 单例模式
 MemoryPool& HashBucket::getMemoryPool(int index)

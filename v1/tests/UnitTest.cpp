@@ -40,6 +40,7 @@ void BenchmarkMemoryPool(size_t ntimes, size_t nworks, size_t rounds)
 				size_t begin1 = clock();
 				for (size_t i = 0; i < ntimes; i++)
 				{
+					//在.h文件里面进行书写内存池接口的调用，newElement和deleteElement是内存池对外接口，使用时直接调用即可
                     P1* p1 = newElement<P1>(); // 内存池对外接口
                     deleteElement<P1>(p1);
                     P2* p2 = newElement<P2>();

@@ -6,6 +6,7 @@
 namespace Kama_memoryPool 
 {
 // 对齐数和大小定义
+//内存分配的最小刻度
 constexpr size_t ALIGNMENT = 8;
 constexpr size_t MAX_BYTES = 256 * 1024; // 256KB
 constexpr size_t FREE_LIST_SIZE = MAX_BYTES / ALIGNMENT; // ALIGNMENT等于指针void*的大小
@@ -32,6 +33,7 @@ public:
         // 确保bytes至少为ALIGNMENT
         bytes = std::max(bytes, ALIGNMENT);
         // 向上取整后-1
+        //按照数组进行索引，0字节具有意义
         return (bytes + ALIGNMENT - 1) / ALIGNMENT - 1;
     }
 };
